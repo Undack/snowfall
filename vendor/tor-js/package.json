@@ -1,0 +1,20 @@
+{
+  "name": "tor-js",
+  "type": "module",
+  "collaborators": [
+    "Arti Contributors"
+  ],
+  "description": "WebAssembly bindings for arti-client Tor functionality",
+  "version": "0.4.3",
+  "license": "MIT OR Apache-2.0",
+  "files": [
+    "tor_js_bg.wasm",
+    "tor_js.js",
+    "tor_js.d.ts"
+  ],
+  "main": "tor_js.js",
+  "types": "tor_js.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
