@@ -1,4 +1,4 @@
-8d937e6e6a00e42bc30d4194c2dcc505fffc476de155906628858615f655b7e1  ./assets/index-DhmMgrjN.js
+92cd104fb47b4bf4bacd1e0b1101961e7e74866f65d915a328daf7c043aa3c04  ./assets/index-DIQETgIx.js
 fd6f1590bd7ba78ee28daff572a6f5e241184c904fa5996526b321c6d71247c9  ./assets/tor_js_bg-DbKMIY7K.wasm
 7b517399cd6df20ef6d8089adb4c72cb08e53894e34d6a39aead093563478ea4  ./controller/controller.api.js
 8cc89fce200c20c79f5e3fb9608555fcc9e0c2f53eccad79cc97855b4296ab1f  ./controller/controller.inject.js
@@ -6,7 +6,7 @@ fd6f1590bd7ba78ee28daff572a6f5e241184c904fa5996526b321c6d71247c9  ./assets/tor_j
 80632144dc1a26fcd59f9b85d41cba7b44c98add3a0f8b189ba846b0803fc4a0  ./icons/icon-192.png
 c8fbdfaf88c72af649987447674d97f41f4f507c1b3d0dc18f7641efdfbe20fd  ./icons/icon-512.png
 cf8d74e1e7d88ea4a23e2d9154be2ec85cf306c3317af1f1ec395f9b4680c085  ./icons/icon.svg
-aec441c46ec278f4a6a553fdb7002a1fdf4c91441e68e9ea3628ae732eb1a09a  ./index.html
+f78dfe2b4f2dbe51087023c03a1dc226e659386d2e9c9631e934a0a52a85f0c2  ./index.html
 7590c0e3eac315e935267e3e0eaa20bd4381159b5a2255457d144f33476a0563  ./manifest.json
 5c4d7c2b2ac778ee3821623cec9a7909091fa537327c6f6fd12312524b3d38b7  ./scramjet/scramjet.js
 eebfdac7435e8f4939c9109e3834fb7f3a67e7c3780f46a3ff61f7a68ddc01cd  ./scramjet/scramjet.wasm

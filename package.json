@@ -7,7 +7,6 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:pages": "vite build --base=/snowfall/",
     "typecheck": "tsc --noEmit",
     "serve": "node serve-http.mjs",
     "serve:https": "node serve.mjs",

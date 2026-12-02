@@ -4,9 +4,11 @@ import { TorTransport } from "./torTransport";
 import { Controller, ManagedPlugin, type Frame } from "@mercuryworkshop/scramjet-controller";
 import { UrlWatcherPlugin } from "@mercuryworkshop/scramjet-utils";
 
-// Base URL (with trailing slash), e.g. "/" locally or "/snowfall/" on GitHub
-// Pages. All static + proxied paths are derived from it.
-const BASE = import.meta.env.BASE_URL;
+// Base path (with trailing slash), resolved at runtime so the same build works
+// at any deployment path: "/" locally, "/snowfall/" (or any repo name) on
+// GitHub Pages, or a custom-domain root. GitHub Pages serves project sites with
+// a trailing slash, so `new URL(".", …)` yields the correct directory.
+const BASE = new URL(".", location.href).pathname;
 
 const statusEl = document.getElementById("status")!;
 const pctEl = document.getElementById("pct")!;

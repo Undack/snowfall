@@ -48,6 +48,26 @@ For a real HTTPS server on this machine, `npm run serve:https` uses a self-signe
 
 Snowfall is a static site, so any static host works (Netlify, Vercel, Cloudflare Pages, GitHub Pages, nginx). Build with `npm run build` and serve `dist/` over HTTPS. See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) for the full rundown.
 
+### Deploy your own fork on GitHub Pages
+
+The build is path-relative, so it works at any repo name with no configuration.
+
+1. **Fork** this repo (or use "Use this template").
+2. **Enable Actions** on the fork (GitHub disables them on forks until you approve).
+3. **Enable Pages** — in Settings → Pages set *Source* to *GitHub Actions*, or run:
+
+   ```bash
+   gh api -X POST repos/<you>/<repo>/pages -f build_type=workflow
+   ```
+
+4. Push (or let the existing workflow run). Your site will be at:
+
+   ```
+   https://<your-username>.github.io/<repo-name>/
+   ```
+
+The `.github/workflows/deploy.yml` workflow builds and deploys automatically on every push to `master`.
+
 ## Verifying the build
 
 `scripts/build.sh` produces the site; `scripts/verify.sh` rebuilds and compares `SHA256SUMS`. See [VENDOR.md](VENDOR.md) for the provenance of the vendored binaries (tor-js WASM, Scramjet).
