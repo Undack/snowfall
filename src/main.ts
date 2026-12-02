@@ -4,6 +4,10 @@ import { TorTransport } from "./torTransport";
 import { Controller, ManagedPlugin, type Frame } from "@mercuryworkshop/scramjet-controller";
 import { UrlWatcherPlugin } from "@mercuryworkshop/scramjet-utils";
 
+// Base URL (with trailing slash), e.g. "/" locally or "/snowfall/" on GitHub
+// Pages. All static + proxied paths are derived from it.
+const BASE = import.meta.env.BASE_URL;
+
 const statusEl = document.getElementById("status")!;
 const pctEl = document.getElementById("pct")!;
 const barFill = document.getElementById("bar-fill")!;
@@ -131,7 +135,7 @@ function setJs(enabled: boolean) {
 }
 
 async function getServiceWorker(): Promise<ServiceWorker> {
-  const registration = await navigator.serviceWorker.register("/sw.js");
+  const registration = await navigator.serviceWorker.register(BASE + "sw.js");
   await navigator.serviceWorker.ready;
   return navigator.serviceWorker.controller ?? registration.active!;
 }
@@ -183,6 +187,12 @@ getTorClient((s) => setStatus(s.description, s.percent)).then(
     const controller = new Controller({
       serviceworker: sw,
       transport: new TorTransport(onTransportActivity, (msg) => setStatus(msg)),
+      config: {
+        prefix: BASE + "~/sj/",
+        scramjetPath: BASE + "scramjet/scramjet.js",
+        wasmPath: BASE + "scramjet/scramjet.wasm",
+        injectPath: BASE + "controller/controller.inject.js",
+      },
     });
     await controller.wait();
 
@@ -251,7 +261,7 @@ jsToggleBtn.addEventListener("click", () => {
 
 // --- PWA -------------------------------------------------------------------
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register("/sw.js").catch((e) => {
+  navigator.serviceWorker.register(BASE + "sw.js").catch((e) => {
     console.warn("[pwa] service worker registration skipped:", e);
   });
 }
