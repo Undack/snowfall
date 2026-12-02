@@ -1,0 +1,86 @@
+diff --git a/node_modules/@hazae41/kcp/dist/esm/mods/kcp/reader/index.mjs b/node_modules/@hazae41/kcp/dist/esm/mods/kcp/reader/index.mjs
+index 7be42e5..148e82f 100644
+--- a/node_modules/@hazae41/kcp/dist/esm/mods/kcp/reader/index.mjs
++++ b/node_modules/@hazae41/kcp/dist/esm/mods/kcp/reader/index.mjs
+@@ -38,6 +38,8 @@ class SecretKcpReader {
+             return await this.#onAckSegment(segment);
+         if (segment.command === KcpSegment.commands.wask)
+             return await this.#onWaskSegment(segment);
++        if (segment.command === KcpSegment.commands.wins)
++            return;
+         throw new UnknownKcpCommandError();
+     }
+     async #onPushSegment(segment) {
+@@ -45,19 +47,25 @@ class SecretKcpReader {
+         const command = KcpSegment.commands.ack;
+         const timestamp = segment.timestamp;
+         const serial = segment.serial;
+-        const unackSerial = this.parent.recvCounter;
+         const fragment = new Empty();
+-        const ack = KcpSegment.empty({ conversation, command, timestamp, serial, unackSerial, fragment });
+-        this.parent.output.enqueue(ack);
+         if (segment.serial < this.parent.recvCounter) {
++            // Duplicate segment: acknowledge current rcv_nxt.
++            const ack = KcpSegment.empty({ conversation, command, timestamp, serial, unackSerial: this.parent.recvCounter, fragment });
++            this.parent.output.enqueue(ack);
+             Console.debug(`Received previous KCP segment`);
+             return;
+         }
+         if (segment.serial > this.parent.recvCounter) {
++            // Out-of-order segment: buffer it, acknowledge current rcv_nxt.
++            const ack = KcpSegment.empty({ conversation, command, timestamp, serial, unackSerial: this.parent.recvCounter, fragment });
++            this.parent.output.enqueue(ack);
+             Console.debug(`Received next KCP segment`);
+             this.#buffer.set(segment.serial, segment);
+             return;
+         }
++        // In-order segment: deliver it (and any buffered following segments),
++        // then acknowledge the *updated* rcv_nxt. This fixes the off-by-one
++        // where the previous code acknowledged `recvCounter` before increment.
+         this.parent.input.enqueue(segment.fragment);
+         this.parent.recvCounter++;
+         let next;
+@@ -67,6 +75,8 @@ class SecretKcpReader {
+             this.#buffer.delete(this.parent.recvCounter);
+             this.parent.recvCounter++;
+         }
++        const ack = KcpSegment.empty({ conversation, command, timestamp, serial, unackSerial: this.parent.recvCounter, fragment });
++        this.parent.output.enqueue(ack);
+     }
+     async #onAckSegment(segment) {
+         const future = this.parent.resolveOnAckBySerial.get(segment.serial);
+diff --git a/node_modules/@hazae41/kcp/dist/esm/mods/kcp/writer/index.mjs b/node_modules/@hazae41/kcp/dist/esm/mods/kcp/writer/index.mjs
+index 8021c86..c5302fd 100644
+--- a/node_modules/@hazae41/kcp/dist/esm/mods/kcp/writer/index.mjs
++++ b/node_modules/@hazae41/kcp/dist/esm/mods/kcp/writer/index.mjs
+@@ -1,4 +1,5 @@
+ import { Future } from '@hazae41/future';
++import { Opaque, Writable } from '@hazae41/binary';
+ import { KcpSegment } from '../segment/index.mjs';
+ 
+ class SecretKcpWriter {
+@@ -8,11 +9,23 @@ class SecretKcpWriter {
+     }
+     async onWrite(fragment) {
+         const { lowDelay = 300, highDelay = 3000 } = this.parent.params;
++        const bytes = Writable.writeToBytesOrThrow(fragment);
++        // Fragment large writes into MSS-sized segments. The Snowflake bridge's
++        // turbotunnel encapsulation reader uses a 2048-byte buffer, so a single
++        // KCP segment larger than that would be silently truncated. kcp-go's MSS
++        // is 1376 (MTU 1400 minus 24-byte overhead), so use that.
++        const mss = 1376;
++        for (let off = 0; off < bytes.length; off += mss) {
++            const chunk = bytes.subarray(off, Math.min(off + mss, bytes.length));
++            this.#send(chunk, lowDelay, highDelay);
++        }
++    }
++    #send(chunk, lowDelay, highDelay) {
+         const conversation = this.parent.conversation;
+         const command = KcpSegment.commands.push;
+         const serial = this.parent.sendCounter++;
+         const unackSerial = this.parent.recvCounter;
+-        const segment = KcpSegment.newOrThrow({ conversation, command, serial, unackSerial, fragment });
++        const segment = KcpSegment.newOrThrow({ conversation, command, serial, unackSerial, fragment: new Opaque(chunk) });
+         this.parent.output.enqueue(segment);
+         const start = Date.now();
+         const retry = setInterval(() => {

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snowfall</title>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <meta name="theme-color" content="#0f1115" />
+    <style>
+      :root {
+        --bg: #0f1115;
+        --panel: #171a21;
+        --border: #262b36;
+        --text: #e6e8eb;
+        --muted: #8b93a1;
+        --accent: #7c5cff;
+        --accent2: #5936b4;
+        --ok: #2ecc71;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+        flex-shrink: 0;
+      }
+      .brand { font-weight: 700; letter-spacing: 0.4px; }
+      #status {
+        flex: 1;
+        font-size: 13px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #pct { font-variant-numeric: tabular-nums; }
+      #bar {
+        width: 160px;
+        height: 6px;
+        background: var(--border);
+        border-radius: 3px;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      #bar > div {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent), var(--accent2));
+        transition: width 0.4s ease;
+      }
+      #state-dot { width: 9px; height: 9px; border-radius: 50%; background: #666; flex-shrink: 0; }
+      #state-dot.ready { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+      #state-dot.error { background: #e74c3c; }
+      .toolbar {
+        display: flex;
+        gap: 8px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+      #url {
+        flex: 1;
+        padding: 10px 14px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        font-size: 14px;
+        outline: none;
+      }
+      #url:focus { border-color: var(--accent); }
+      button {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        background: var(--accent);
+        color: white;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled { background: var(--border); color: var(--muted); cursor: default; }
+      button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+      button.secondary.js-on { background: var(--ok); color: #06210f; border-color: var(--ok); }
+      #content { flex: 1; position: relative; background: white; }
+      iframe, pre {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        margin: 0;
+      }
+      pre { background: var(--bg); color: var(--text); overflow: auto; padding: 16px; font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+      #placeholder {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        text-align: center;
+        padding: 32px 24px;
+        overflow-y: auto;
+        background: white;
+      }
+      #load {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+      #load[hidden] { display: none; }
+      .spinner {
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--border);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .hint { font-size: 14px; max-width: 560px; color: #555; line-height: 1.6; }
+      .intro { max-width: 640px; text-align: left; }
+      .intro h2 { font-size: 16px; color: #111; margin: 22px 0 8px; }
+      .intro h2:first-child { margin-top: 0; }
+      .intro p { font-size: 14px; line-height: 1.65; margin: 0; color: #444; }
+      .intro code { background: #eef0f4; padding: 1px 5px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span class="brand">Snowfall</span>
+      <span id="state-dot"></span>
+      <span id="status">Starting…</span>
+      <div id="bar"><div id="bar-fill"></div></div>
+      <span id="pct">0%</span>
+      <span id="load" hidden><span class="spinner"></span><span id="load-text"></span></span>
+    </header>
+    <div class="toolbar">
+      <input id="url" type="text" placeholder="https://example.com" spellcheck="false" />
+      <button id="go">Go</button>
+      <button id="js-toggle" class="secondary" title="Page JavaScript is disabled by default for anonymity">JS: Off</button>
+      <button id="retry" hidden>Retry</button>
+      <button id="install" hidden>Install</button>
+    </div>
+    <div id="content">
+      <div id="placeholder">
+        <div class="intro">
+          <h2>What is this?</h2>
+          <p>This page runs a full Tor client in your browser — nothing to install, no extension, no proxy in between. Your connection reaches the Tor network through Snowflake, which disguises it as ordinary WebRTC traffic to volunteer proxies.</p>
+          <h2>What's happening right now</h2>
+          <p>On first load it bootstraps: it contacts the Snowflake broker, is matched with a volunteer proxy, connects to a Tor bridge, and downloads the Tor directory — the list of relays it routes through. That's the progress bar up top; it takes around 30 seconds, then the app is ready.</p>
+          <h2>Then</h2>
+          <p>Type any website address — or a <code>.onion</code> address — into the bar above. It's fetched through Tor and rendered here, with page JavaScript turned off.</p>
+        </div>
+      </div>
+    </div>
+    <script src="/scramjet/scramjet.js"></script>
+    <script src="/controller/controller.api.js"></script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
