@@ -1,84 +1,112 @@
 # Snowfall
 
-> **[Live: undack.github.io/snowfall](https://undack.github.io/snowfall/)**
+In recent years, with an increase in surveillance and a growing need for privacy online, privacy is becoming scarce. To this end, using the Tor network, even for simple things like searching for health information or just browsing websites, can be advisable, to keep advertisers and organisations from getting their hands on your data.
 
-Browse the web through the Tor network — entirely in your browser. No install, no extension, no proxy server in the middle.
+Snowfall is a browser-based Tor client that runs entirely in the browser, without needing installations, extensions, or third party servers.
 
-Snowfall runs a full [Tor](https://www.torproject.org/) client compiled to WebAssembly ([Arti](https://arti.torproject.org/)) and reaches the Tor network through [Snowflake](https://snowflake.torproject.org/) (disguised as ordinary WebRTC traffic to volunteer proxies). Pages are rendered in a sandboxed frame with [Scramjet](https://github.com/MercuryWorkshop/scramjet), and page JavaScript is **off by default** for anonymity.
+Snowfall runs a full Tor client compiled to WebAssembly (Arti) and reaches the Tor network through Snowflake, which disguises the traffic as ordinary WebRTC traffic to volunteer proxies. Pages are rendered in a sandboxed frame with Scramjet, and page JavaScript is off by default for anonymity.
 
-The result is a more protective take on the old "tor2web" idea: the static host only ever serves the app shell and never sees your target traffic, because it leaves your browser directly over Snowflake.
+Try it at https://undack.github.io/snowfall/
 
 ## How it works
 
 ```
 browser
-  ├─ Arti/WASM Tor client (bootstraps over a Snowflake WebRTC bridge)
-  ├─ Scramjet rewriter (HTML/CSS/JS) inside a proxied iframe
-  └─ Snowfall transport (Scramjet ProxyTransport → the in-page Tor client)
+  | Arti/WASM Tor client (bootstraps over a Snowflake WebRTC bridge)
+  | Scramjet rewriter (HTML/CSS/JS) inside a proxied iframe
+  | Snowfall transport (Scramjet ProxyTransport to the in-page Tor client)
 ```
 
 - **No backend.** The site is a static build; all Tor traffic originates in the visitor's browser.
-- **JS off by default.** A toggle re-enables it with a warning, since running site scripts can deanonymize you.
-- **Cookies are session-scoped.** Cleared on reload so sites can't correlate visits across sessions.
-
-## Develop
-
-```bash
-npm install          # installs deps + applies the KCP patch
-npm run dev          # vite dev server on http://127.0.0.1:5173
-```
-
-## Build & run
-
-```bash
-npm run build        # outputs static site to dist/
-npm run serve        # serve dist/ over plain HTTP on http://127.0.0.1:8081
-```
-
-A **secure origin is required** (service workers and WebRTC need it). `localhost`/`127.0.0.1` counts, so `npm run serve` works for local testing. To test from another machine, SSH-forward the port:
-
-```bash
-ssh -L 8081:127.0.0.1:8081 user@your-host
-# then open http://localhost:8081/
-```
-
-For a real HTTPS server on this machine, `npm run serve:https` uses a self-signed cert (generate it first with `scripts/make-cert.sh`); note that service workers will **not** register with a self-signed cert — use a trusted cert (e.g. `mkcert`) or a static host.
+- **JavaScript off by default.** A toggle re-enables it with a warning, since running site scripts can deanonymize you.
+- **Cookies are session-scoped.** Cleared on reload so sites cannot correlate visits across sessions.
 
 ## Deploy
 
-Snowfall is a static site, so any static host works (Netlify, Vercel, Cloudflare Pages, GitHub Pages, nginx). Build with `npm run build` and serve `dist/` over HTTPS. See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) for the full rundown.
+Snowfall is a static site. Build it with `npm run build` and serve the `dist/` directory over HTTPS (service workers and WebRTC need a secure origin).
 
-### Deploy your own fork on GitHub Pages
+### Deploy your fork to GitHub Pages
 
-The build is path-relative, so it works at any repo name with no configuration.
+The build is path-relative, so it works at any repository name with no configuration.
 
-1. **Fork** this repo (or use "Use this template").
-2. **Enable Actions** on the fork (GitHub disables them on forks until you approve).
-3. **Enable Pages** — in Settings → Pages set *Source* to *GitHub Actions*, or run:
+1. Fork this repository (or use "Use this template").
+2. Enable Actions on the fork (GitHub disables them on forks until you approve).
+3. Enable Pages. In Settings, Pages, set Source to GitHub Actions, or run:
 
    ```bash
    gh api -X POST repos/<you>/<repo>/pages -f build_type=workflow
    ```
 
-4. Push (or let the existing workflow run). Your site will be at:
+4. Push. Your site will be at `https://<your-username>.github.io/<repo-name>/`.
 
-   ```
-   https://<your-username>.github.io/<repo-name>/
-   ```
+The `.github/workflows/deploy.yml` workflow builds and deploys automatically on every push.
 
-The `.github/workflows/deploy.yml` workflow builds and deploys automatically on every push to `master`.
+### Static hosts
+
+Netlify, Vercel, and Cloudflare Pages all work the same way:
+
+1. Connect the repository.
+2. Set the build command to `npm run build`.
+3. Set the publish directory to `dist`.
+
+HTTPS is provided automatically.
+
+### Self-host with Docker and Caddy
+
+Serve `dist/` with Caddy for automatic HTTPS.
+
+```dockerfile
+FROM node:22 AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM caddy:2
+COPY --from=build /app/dist /srv
+COPY Caddyfile /etc/caddy/Caddyfile
+```
+
+```caddyfile
+:443 {
+    root * /srv
+    file_server
+}
+```
+
+```bash
+docker build -t snowfall .
+docker run -p 443:443 snowfall
+```
 
 ## Verifying the build
 
-`scripts/build.sh` produces the site; `scripts/verify.sh` rebuilds and compares `SHA256SUMS`. See [VENDOR.md](VENDOR.md) for the provenance of the vendored binaries (tor-js WASM, Scramjet).
+`scripts/build.sh` installs exact dependencies and builds the site. `scripts/verify.sh` rebuilds it and checks the output against the committed `SHA256SUMS`.
+
+## Security and anonymity
+
+The host serves only the app shell. All Tor traffic originates in the visitor's browser and leaves over Snowflake, so the host never sees the target traffic and the service worker never fetches a target directly.
+
+- **JavaScript is disabled by default.** Proxied pages run no scripts unless the user enables JavaScript, which blocks the largest deanonymization vector (client-side fingerprinting and exfiltration).
+- **Cookies are session-scoped.** They are cleared on every app load, so a site cannot correlate visits across sessions.
+- **Known limits.** Enabling JavaScript can deanonymize; strict sites may challenge or block Tor; WebSockets are unsupported; a self-signed certificate prevents the service worker from registering (use localhost or a trusted certificate).
+
+To report a security issue, open a private advisory on GitHub rather than a public issue.
+
+## Vendored dependencies
+
+- **tor-js** (`vendor/tor-js/`): the Arti Tor client compiled to WebAssembly. Package `tor-js@0.4.3`, licensed MIT OR Apache-2.0. Loaded by `src/torClient.ts`; treated as a pinned binary whose hash is in `SHA256SUMS`.
+- **Scramjet** (`public/scramjet/` and `public/controller/`): the rewriter and controller. Packages `@mercuryworkshop/scramjet@2.1.0`, `@mercuryworkshop/scramjet-controller@0.1.0`, and `@mercuryworkshop/scramjet-utils@0.1.0`, licensed AGPL-3.0-only (which is why Snowfall is AGPL-3.0).
+- **KCP patch** (`patches/@hazae41+kcp+1.1.6.patch`): applied by `patch-package` on install for the Snowflake transport. `@hazae41/cursor` is pinned to `2.0.7` via the `overrides` field.
 
 ## Limitations
 
-- **WebSockets** aren't supported (the Tor client is HTTP-only).
-- Sites with aggressive anti-bot (e.g. DuckDuckGo search) may challenge or block Tor traffic.
-- `.onion` browsing works but is slow/reliable-dependent over Snowflake.
-- JavaScript is disabled by default; some sites render nothing without it.
+- **WebSockets** are not supported (the Tor client is HTTP-only).
+- Sites with aggressive anti-bot (for example DuckDuckGo search) may challenge or block Tor traffic.
+- `.onion` browsing works but is slower and less reliable over Snowflake.
+- JavaScript is disabled by default, so some sites render nothing without it.
 
 ## License
 
-[AGPL-3.0](LICENSE). Scramjet is AGPL-3.0-only; Arti/tor-js is MIT OR Apache-2.0. See [VENDOR.md](VENDOR.md).
+AGPL-3.0. See [LICENSE](LICENSE).
